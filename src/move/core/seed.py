@@ -18,7 +18,7 @@ def set_global_seed(seed: Optional[int]) -> None:
         return
     random.seed(seed)  #
     np.random.seed(seed)  #
-    os.environ["PYTHONASSEED"] = str(seed)
+    os.environ["PYTHONHASHSEED"] = str(seed)
     torch.manual_seed(seed)  #
     torch.cuda.manual_seed(seed)
     torch.cuda.manual_seed_all(seed)

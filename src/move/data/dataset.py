@@ -11,8 +11,11 @@ from torch import nn
 from torch.utils.data import Dataset
 
 from move.core.exceptions import UnsetProperty
+from move.core.logging import get_logger
 from move.core.typing import EncodedData, IndicesDict, Split
 from move.tasks.encode_data import EncodeData
+
+logger = get_logger(__name__)
 
 DataType = Literal["continuous", "discrete"]
 Index = Union[int, tuple[str, int], tuple[int, int]]
@@ -418,9 +421,25 @@ class MoveDataset(Dataset):
                 elif value.perturbation_type == "maximum":
                     value.mapped_value = feature_values.max(dim=0).values
                 elif value.perturbation_type == "plus_std":
-                    value.mapped_value = value.num_std * feature_values.std(dim=0)
+                    std = feature_values.std(dim=0)
+                    if torch.isnan(std).any() or (std == 0).all():
+                        logger.warning(
+                            f"Feature '{value.feature_name}' in dataset "
+                            f"'{value.dataset_name}' has too few valid observations "
+                            "to compute a reliable standard deviation for "
+                            "'plus_std' perturbation; result may be meaningless."
+                        )
+                    value.mapped_value = value.num_std * std
                 elif value.perturbation_type == "minus_std":
-                    value.mapped_value = -value.num_std * feature_values.std(dim=0)
+                    std = feature_values.std(dim=0)
+                    if torch.isnan(std).any() or (std == 0).all():
+                        logger.warning(
+                            f"Feature '{value.feature_name}' in dataset "
+                            f"'{value.dataset_name}' has too few valid observations "
+                            "to compute a reliable standard deviation for "
+                            "'minus_std' perturbation; result may be meaningless."
+                        )
+                    value.mapped_value = -value.num_std * std
                 else:
                     raise ValueError(
                         f"Unknown perturbation_type: {value.perturbation_type!r}. "

@@ -39,18 +39,16 @@ def one_hot_encode(x_: ArrayLike) -> tuple[IntArray, dict[str, int]]:
     if x.ndim == 1:
         x = x[:, np.newaxis]
     shape = x.shape
-    has_na = np.any(pd.isna(x))
+    # Build categories from non-NaN values only, so missingness is never a
+    # category and NaN entries stay all-zero (missing)
+    is_na = pd.isna(x) # Boolean mask for NaN values
     if x.dtype == object:
         x = x.astype(str)
-    categories, codes = np.unique(x, return_inverse=True)
+    categories, codes = np.unique(x[~is_na], return_inverse=True) # Get unique categories and their corresponding codes for non-NaN values
     num_classes = len(categories)
     encoded_x = np.zeros((x.size, num_classes), dtype=np.uint8)
-    encoded_x[np.arange(x.size), codes.astype(np.uint8).ravel()] = 1
+    encoded_x[np.flatnonzero(~is_na), codes] = 1 # Set the corresponding positions in the encoded matrix to 1 for non-NaN values
     encoded_x = encoded_x.reshape(*shape, num_classes)
-    if has_na:
-        # remove NaN column
-        categories = categories[:-1]
-        encoded_x = encoded_x[:, :, :-1]
     mapping = {
         _category_name(category): code for code, category in enumerate(categories)
     }

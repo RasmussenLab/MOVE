@@ -152,9 +152,16 @@ def read_tsv(
         sep = ","
     else:
         raise ValueError(f"Unsupported file type: {extension}")
-    data = pd.read_csv(path, index_col=0, sep=sep, na_values=["./."])
+    # Read the index column (sample IDs) as strings to preserve leading zeros
+    # (e.g. sample ID "001" must not become "1", or reindexing will silently
+    # turn valid rows into missing data).
+    data = pd.read_csv(path, index_col=0, sep=sep, na_values=["./."], dtype={0: str})
+    missing_ids = np.flatnonzero(data.index.isna())
+    if missing_ids.size > 0:
+        # Line numbers in the file: +1 for the header, +1 to count from 1
+        lines = ", ".join(str(i + 2) for i in missing_ids)
+        raise ValueError(f"Missing sample ID in '{path}' (line {lines})")
     if sample_names is not None:
-        data.index = data.index.astype(str, False)
         data = data.reindex(sample_names)
     return data.columns.values, data.values
 
